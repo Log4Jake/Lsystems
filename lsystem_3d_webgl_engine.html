@@ -1,0 +1,531 @@
+
+<style>
+  #ls-wrap{font-family:var(--font-sans);padding:1rem 0}
+  #ls-stage{position:relative;width:100%;height:440px;border-radius:var(--border-radius-lg);
+    border:0.5px solid var(--color-border-tertiary);overflow:hidden;background:#0a0c08;cursor:grab}
+  #ls-stage:active{cursor:grabbing}
+  #ls-stage canvas{display:block;width:100%;height:100%}
+  #ls-hud{position:absolute;left:10px;bottom:8px;font-size:11px;color:#9fd08a;
+    font-family:var(--font-mono);pointer-events:none;opacity:.85}
+  #ls-err{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    color:#e8d4a8;font-size:13px;text-align:center;padding:20px}
+  .panel{margin-top:12px;background:#3a2e1f;border:0.5px solid #1d160d;
+    border-radius:var(--border-radius-lg);padding:14px 16px 16px}
+  .rail{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+  .rail .ti{color:#d8b878;font-size:18px}
+  .rail h3{margin:0;font-size:14px;font-weight:500;color:#e8d4a8}
+  .rail .badge{margin-left:auto;font-size:10px;font-family:var(--font-mono);
+    color:#caa869;border:0.5px solid #6b5536;border-radius:var(--border-radius-md);padding:2px 7px}
+  .jacks{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px 14px}
+  .jack{background:#2a2014;border:0.5px solid #1a130a;border-radius:var(--border-radius-md);padding:8px 10px}
+  .jack .lbl{display:flex;align-items:center;gap:6px;font-size:11px;color:#c9ab73;
+    text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px}
+  .jack .lbl .dot{width:7px;height:7px;border-radius:50%;background:#7ad06a;
+    box-shadow:0 0 5px #7ad06a;flex-shrink:0}
+  .jack .lbl .val{margin-left:auto;font-family:var(--font-mono);font-size:12px;color:#f0dcae}
+  .jack input[type=range]{width:100%;margin:2px 0 0;accent-color:#d8b878}
+  .maxrow{display:flex;align-items:center;gap:5px;margin-top:6px}
+  .maxrow span{font-size:10px;color:#8a7148;font-family:var(--font-mono)}
+  .maxrow input{flex:1;min-width:0;width:100%;padding:3px 5px;font-size:11px;font-family:var(--font-mono);
+    background:#1a130a;color:#f0dcae;border:0.5px solid #4a3a22;border-radius:var(--border-radius-md)}
+  .mini{background:#1a130a;color:#caa869;border:0.5px solid #4a3a22;border-radius:var(--border-radius-md);
+    width:24px;height:23px;flex-shrink:0;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0}
+  .mini:hover{background:#241a0d;color:#e8d4a8}
+  .jack select,.jack input[type=number]{width:100%;padding:5px 7px;font-size:12px;background:#1a130a;
+    color:#f0dcae;border:0.5px solid #4a3a22;border-radius:var(--border-radius-md);font-family:var(--font-mono)}
+  .toggle-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .tgl{display:flex;align-items:center;gap:7px;background:#2a2014;border:0.5px solid #1a130a;
+    border-radius:var(--border-radius-md);padding:7px 10px;cursor:pointer;user-select:none;flex:1;min-width:115px}
+  .tgl .sw{width:30px;height:16px;border-radius:9px;background:#1a130a;position:relative;
+    border:0.5px solid #4a3a22;flex-shrink:0;transition:background .15s}
+  .tgl .sw::after{content:"";position:absolute;top:1px;left:1px;width:12px;height:12px;
+    border-radius:50%;background:#9a8254;transition:left .15s}
+  .tgl.on .sw{background:#5a7a3a}
+  .tgl.on .sw::after{left:15px;background:#d8e8b0}
+  .tgl .tlbl{font-size:11px;color:#c9ab73;text-transform:uppercase;letter-spacing:.05em}
+  .btn-row{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+  .pbtn{flex:1;min-width:110px;display:flex;align-items:center;justify-content:center;gap:6px;
+    background:#2a2014;color:#e8d4a8;border:0.5px solid #4a3a22;
+    border-radius:var(--border-radius-md);padding:9px;font-size:12px;cursor:pointer}
+  .pbtn:hover{background:#332715}
+  .pbtn:active{transform:scale(.98)}
+  .pbtn.primary{background:#5a4a2a;border-color:#6b5536}
+  .pbtn .ti{font-size:15px}
+  #ls-formula{margin-top:10px;background:#1a130a;border:0.5px solid #1d160d;
+    border-radius:var(--border-radius-md);overflow:hidden}
+  .fhead{display:flex;align-items:center;gap:7px;padding:8px 12px;cursor:pointer;user-select:none}
+  .fhead .ti{color:#caa869;font-size:15px;transition:transform .15s}
+  .fhead.open .ti.chev{transform:rotate(90deg)}
+  .fhead span{font-size:11px;color:#c9ab73;text-transform:uppercase;letter-spacing:.06em}
+  .fbody{display:none;padding:0 12px 12px;font-family:var(--font-mono);font-size:11px;color:#bfe0a8;line-height:1.6}
+  .fbody.open{display:block}
+  .fbody .frow{margin:4px 0}
+  .fbody .fk{color:#d8b878}
+  .fbody .fstr{color:#7fae6a;word-break:break-all;display:block;margin-top:4px;
+    max-height:80px;overflow:auto;background:#0d0a05;padding:6px 8px;border-radius:4px}
+</style>
+
+<h2 class="sr-only">A WebGL 3D L-system plant generator with extruded tube geometry, stochastic growth rules, editable slider ranges, a ping-pong growth loop, and a live formula readout.</h2>
+
+<div id="ls-wrap">
+  <div id="ls-stage">
+    <canvas id="ls-canvas"></canvas>
+    <div id="ls-hud"></div>
+    <div id="ls-err">Loading 3D engine&hellip;</div>
+  </div>
+
+  <div class="panel">
+    <div class="rail">
+      <i class="ti ti-plug" aria-hidden="true"></i>
+      <h3>Growth exchange &mdash; control panel</h3>
+      <span class="badge" id="ls-badge">0 seg</span>
+    </div>
+
+    <div class="jacks">
+      <div class="jack">
+        <div class="lbl"><span class="dot"></span>Species<span class="val" id="v-species">#1</span></div>
+        <select id="c-species"></select>
+      </div>
+
+      <div class="jack">
+        <div class="lbl"><span class="dot"></span>Iterations<span class="val" id="v-iter">4.00</span></div>
+        <input type="range" id="c-iter" min="0" max="6" step="0.01" value="4">
+        <div class="maxrow">
+          <span>max</span>
+          <input type="number" id="m-iter" min="1" max="8" step="1" value="6">
+          <button class="mini" id="r-iter" title="reset"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+        </div>
+      </div>
+
+      <div class="jack">
+        <div class="lbl"><span class="dot"></span>Branch angle<span class="val" id="v-angle">25&deg;</span></div>
+        <input type="range" id="c-angle" min="5" max="55" step="1" value="25">
+        <div class="maxrow">
+          <span>max</span>
+          <input type="number" id="m-angle" min="20" max="120" step="1" value="55">
+          <button class="mini" id="r-angle" title="reset"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+        </div>
+      </div>
+
+      <div class="jack">
+        <div class="lbl"><span class="dot"></span>Twist / roll<span class="val" id="v-twist">90&deg;</span></div>
+        <input type="range" id="c-twist" min="0" max="180" step="1" value="90">
+        <div class="maxrow">
+          <span>max</span>
+          <input type="number" id="m-twist" min="60" max="360" step="1" value="180">
+          <button class="mini" id="r-twist" title="reset"><i class="ti ti-refresh" aria-hidden="true"></i></button>
+        </div>
+      </div>
+
+      <div class="jack">
+        <div class="lbl"><span class="dot"></span>Loop seconds</div>
+        <input type="number" id="c-loopsec" min="1" max="60" step="0.5" value="8">
+      </div>
+
+      <div class="jack">
+        <div class="lbl"><span class="dot"></span>Color patch<span class="val" id="v-cmode">Depth</span></div>
+        <select id="c-color">
+          <option value="depth">Depth &rarr; hue</option>
+          <option value="iter">Iteration &rarr; hue</option>
+          <option value="length">Length &rarr; hue</option>
+          <option value="fixed">Fixed bark</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="toggle-row">
+      <div class="tgl on" id="t-orbit"><span class="sw"></span><span class="tlbl">Auto-orbit</span></div>
+      <div class="tgl on" id="t-fit"><span class="sw"></span><span class="tlbl">Auto-fit</span></div>
+      <div class="tgl" id="t-stoch"><span class="sw"></span><span class="tlbl">Stochastic</span></div>
+    </div>
+
+    <div class="btn-row">
+      <button class="pbtn primary" id="b-loop"><i class="ti ti-player-play" aria-hidden="true"></i><span>Ping-pong loop</span></button>
+      <button class="pbtn" id="b-fit"><i class="ti ti-focus-2" aria-hidden="true"></i><span>Fit now</span></button>
+      <button class="pbtn" id="b-seed"><i class="ti ti-dice" aria-hidden="true"></i><span>New seed</span></button>
+      <button class="pbtn" id="b-reset"><i class="ti ti-refresh" aria-hidden="true"></i><span>Reset view</span></button>
+    </div>
+
+    <div id="ls-formula">
+      <div class="fhead" id="f-head">
+        <i class="ti ti-chevron-right chev" aria-hidden="true"></i>
+        <i class="ti ti-math-function" aria-hidden="true"></i>
+        <span>Live formula</span>
+      </div>
+      <div class="fbody" id="f-body"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+  const PRESETS = [
+    { name:"3D fractal tree", axiom:"A",
+      rules:{ A:"F[&FA]/////[&FA]///////[&FA]", F:"FF" },
+      angle:24, twist:90, defMax:6 },
+    { name:"Bushy shrub", axiom:"F",
+      rules:{ F:"FF-[&-F+F+F]+[/+F-F-F]" }, angle:28, twist:120, defMax:5 },
+    { name:"Spiral fern", axiom:"X",
+      rules:{ X:"F[+X][-X][&X][^X]FX", F:"FF" }, angle:18, twist:90, defMax:5 },
+    { name:"Seaweed", axiom:"F",
+      rules:{ F:"F[&+F]F[^-F][/F]" }, angle:24, twist:100, defMax:6 },
+    { name:"Hairy weed", axiom:"F",
+      rules:{ F:"F[&F][^F][/F][\\F]F" }, angle:32, twist:90, defMax:5 }
+  ];
+  const DEF = { iterMax:6, angleMax:55, twistMax:180 };
+
+  const errEl = document.getElementById('ls-err');
+  if(typeof THREE==='undefined'){
+    errEl.style.display='flex';
+    errEl.textContent='Could not load the 3D library. Check your network settings and retry.';
+    return;
+  }
+
+  const stage=document.getElementById('ls-stage');
+  const canvas=document.getElementById('ls-canvas');
+  const hud=document.getElementById('ls-hud');
+  const badge=document.getElementById('ls-badge');
+
+  const sp=document.getElementById('c-species');
+  PRESETS.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.name;sp.appendChild(o);});
+
+  const C={ iter:'c-iter',angle:'c-angle',twist:'c-twist',loopsec:'c-loopsec',color:'c-color' };
+  for(const k in C) C[k]=document.getElementById(C[k]);
+  const M={ iter:document.getElementById('m-iter'),angle:document.getElementById('m-angle'),twist:document.getElementById('m-twist') };
+  const V={ iter:document.getElementById('v-iter'),angle:document.getElementById('v-angle'),
+            twist:document.getElementById('v-twist'),species:document.getElementById('v-species'),
+            cmode:document.getElementById('v-cmode') };
+
+  const S={ species:0, orbit:true, fit:true, stoch:false,
+            looping:false, loopStart:0, seed:12345,
+            camYaw:0.6, camPitch:-0.3, userActive:false,
+            dragging:false, lastX:0, lastY:0, fixedRadius:null, cache:{} };
+
+  let renderer,scene,camera,treeGroup,light;
+  try{
+    renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+    renderer.setClearColor(0x0a0c08,1);
+    scene=new THREE.Scene();
+    scene.fog=new THREE.Fog(0x0a0c08,18,46);
+    camera=new THREE.PerspectiveCamera(45,1,0.1,200);
+    light=new THREE.DirectionalLight(0xfff1d0,1.05);
+    light.position.set(6,12,8);
+    scene.add(light);
+    scene.add(new THREE.AmbientLight(0x404838,0.85));
+    const rim=new THREE.DirectionalLight(0x6a90c0,0.4);
+    rim.position.set(-8,4,-6); scene.add(rim);
+    treeGroup=new THREE.Group();
+    scene.add(treeGroup);
+  }catch(e){
+    errEl.style.display='flex';
+    errEl.textContent='WebGL is unavailable in this browser.';
+    return;
+  }
+
+  function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;
+    let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+    return((t^t>>>14)>>>0)/4294967296;};}
+
+  function expand(){
+    const p=PRESETS[S.species];
+    const baseN=Math.floor(parseFloat(C.iter.value));
+    const key=S.species+':'+baseN+':'+(S.stoch?S.seed:'d');
+    if(S.cache[key]) return S.cache[key];
+    const rng=mulberry(S.seed);
+    let s=p.axiom;
+    for(let n=0;n<baseN;n++){
+      let next='';
+      for(const ch of s){
+        let rep=p.rules[ch];
+        if(rep===undefined){ next+=ch; continue; }
+        if(S.stoch){
+          rep=rep.replace(/F/g,()=> rng()<0.18 ? (rng()<0.5?'FF':'') : 'F');
+        }
+        next+=rep;
+      }
+      s=next;
+      if(s.length>160000){ s=s.slice(0,160000); break; }
+    }
+    S.cache[key]=s;
+    return s;
+  }
+
+  function rotAxis(v,axis,ang){
+    const c=Math.cos(ang),si=Math.sin(ang),t=1-c;
+    const[x,y,z]=axis,[a,b,d]=v;
+    return[(t*x*x+c)*a+(t*x*y-si*z)*b+(t*x*z+si*y)*d,
+           (t*x*y+si*z)*a+(t*y*y+c)*b+(t*y*z-si*x)*d,
+           (t*x*z-si*y)*a+(t*y*z+si*x)*b+(t*z*z+c)*d];
+  }
+
+  function hsl(h,s,l){const c=new THREE.Color();c.setHSL(((h%360)+360)%360/360,s,l);return c;}
+
+  function buildTree(){
+    while(treeGroup.children.length){
+      const m=treeGroup.children.pop();
+      if(m.geometry)m.geometry.dispose();
+      if(m.material)m.material.dispose();
+    }
+    const str=expand();
+    const ang=parseFloat(C.angle.value)*Math.PI/180;
+    const tw=parseFloat(C.twist.value)*Math.PI/180;
+
+    let H=[0,1,0],L=[1,0,0],U=[0,0,1],pos=[0,0,0],depth=0;
+    const stack=[],segs=[];
+    let maxDepth=0;
+    let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+    function eat(pt){for(let i=0;i<3;i++){if(pt[i]<mn[i])mn[i]=pt[i];if(pt[i]>mx[i])mx[i]=pt[i];}}
+
+    for(const ch of str){
+      if(ch==='F'){
+        const a=pos.slice();
+        pos=[pos[0]+H[0],pos[1]+H[1],pos[2]+H[2]];
+        segs.push({a,b:pos.slice(),depth});
+        eat(a);eat(pos);
+        if(depth>maxDepth)maxDepth=depth;
+      }
+      else if(ch==='+'){H=rotAxis(H,U,ang);L=rotAxis(L,U,ang);}
+      else if(ch==='-'){H=rotAxis(H,U,-ang);L=rotAxis(L,U,-ang);}
+      else if(ch==='&'){H=rotAxis(H,L,ang);U=rotAxis(U,L,ang);}
+      else if(ch==='^'){H=rotAxis(H,L,-ang);U=rotAxis(U,L,-ang);}
+      else if(ch==='/'){L=rotAxis(L,H,tw);U=rotAxis(U,H,tw);}
+      else if(ch==='\\'){L=rotAxis(L,H,-tw);U=rotAxis(U,H,-tw);}
+      else if(ch==='['){stack.push({pos:pos.slice(),H:H.slice(),L:L.slice(),U:U.slice(),depth});depth++;}
+      else if(ch===']'){const st=stack.pop();if(st){pos=st.pos;H=st.H;L=st.L;U=st.U;depth=st.depth;}}
+    }
+
+    if(!segs.length){ S.bounds=null; render(); return; }
+
+    const center=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,(mn[2]+mx[2])/2];
+    const radius=Math.max(Math.hypot(mx[0]-center[0],mx[1]-center[1],mx[2]-center[2]),0.01);
+    S.bounds={center,radius,maxDepth};
+
+    const cmode=C.color.value;
+    const itv=parseFloat(C.iter.value);
+
+    const buckets={};
+    for(const s of segs){
+      const dt=s.depth/Math.max(maxDepth,1);
+      let col;
+      if(cmode==='fixed') col=hsl(28,0.45,0.18+dt*0.16);
+      else if(cmode==='depth') col=hsl(28+dt*120,0.6,0.30+dt*0.30);
+      else if(cmode==='iter') col=hsl(210-itv*30,0.58,0.30+dt*0.26);
+      else col=hsl(280-Math.min(1,1)*230,0.6,0.34+dt*0.22);
+      const key=col.getHexString();
+      (buckets[key]=buckets[key]||{color:col,list:[]}).list.push(s);
+    }
+
+    for(const key in buckets){
+      const bk=buckets[key];
+      const mat=new THREE.MeshStandardMaterial({color:bk.color,roughness:0.85,metalness:0.05});
+      const geos=[];
+      for(const s of bk.list){
+        const dt=s.depth/Math.max(maxDepth,1);
+        const rad=Math.max(0.018,(1-dt)*0.16);
+        const len=Math.hypot(s.b[0]-s.a[0],s.b[1]-s.a[1],s.b[2]-s.a[2]);
+        const g=new THREE.CylinderGeometry(rad*0.75,rad,len,6,1);
+        const mid=new THREE.Vector3((s.a[0]+s.b[0])/2-center[0],
+                                    (s.a[1]+s.b[1])/2-center[1],
+                                    (s.a[2]+s.b[2])/2-center[2]);
+        const dir=new THREE.Vector3(s.b[0]-s.a[0],s.b[1]-s.a[1],s.b[2]-s.a[2]).normalize();
+        const quat=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir);
+        const mtx=new THREE.Matrix4().compose(mid,quat,new THREE.Vector3(1,1,1));
+        g.applyMatrix4(mtx);
+        geos.push(g);
+      }
+      const merged=mergeGeos(geos);
+      treeGroup.add(new THREE.Mesh(merged,mat));
+      geos.forEach(g=>g.dispose());
+    }
+
+    badge.textContent=segs.length.toLocaleString()+' seg';
+    hud.textContent='iter '+itv.toFixed(2)+'  ·  '+segs.length.toLocaleString()
+      +' tubes  ·  depth '+maxDepth+(S.stoch?'  ·  seed '+S.seed:'');
+    updateFormula(str);
+    render();
+  }
+
+  function mergeGeos(geos){
+    let total=0;
+    geos.forEach(g=>total+=g.attributes.position.count);
+    const pos=new Float32Array(total*3);
+    const nrm=new Float32Array(total*3);
+    const idx=[];
+    let vOff=0;
+    geos.forEach(g=>{
+      const gp=g.attributes.position.array, gn=g.attributes.normal.array;
+      pos.set(gp,vOff*3); nrm.set(gn,vOff*3);
+      const gi=g.index.array;
+      for(let i=0;i<gi.length;i++) idx.push(gi[i]+vOff);
+      vOff+=g.attributes.position.count;
+    });
+    const m=new THREE.BufferGeometry();
+    m.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    m.setAttribute('normal',new THREE.BufferAttribute(nrm,3));
+    m.setIndex(idx);
+    return m;
+  }
+
+  function placeCamera(){
+    if(!S.bounds) return;
+    const r= S.fit ? S.bounds.radius : (S.fixedRadius||S.bounds.radius);
+    const dist=r/Math.sin(camera.fov*Math.PI/360)*1.15;
+    const cy=Math.cos(S.camPitch), sy=Math.sin(S.camPitch);
+    camera.position.set(
+      Math.sin(S.camYaw)*cy*dist,
+      sy*dist,
+      Math.cos(S.camYaw)*cy*dist);
+    camera.lookAt(0,0,0);
+    light.position.set(dist*0.5,dist,dist*0.6);
+  }
+
+  function render(){ placeCamera(); renderer.render(scene,camera); }
+
+  function resize(){
+    const r=stage.getBoundingClientRect();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+    renderer.setSize(r.width,r.height,false);
+    camera.aspect=r.width/r.height;
+    camera.updateProjectionMatrix();
+  }
+
+  function updateFormula(str){
+    const fb=document.getElementById('f-body');
+    if(!fb.classList.contains('open')) { fb.dataset.pending=str; return; }
+    const p=PRESETS[S.species];
+    let html='<div class="frow"><span class="fk">axiom</span> = '+p.axiom+'</div>';
+    for(const k in p.rules){
+      html+='<div class="frow"><span class="fk">'+k+'</span> &rarr; '
+        +p.rules[k].replace(/</g,'&lt;')+'</div>';
+    }
+    html+='<div class="frow"><span class="fk">expanded</span> ('+str.length.toLocaleString()
+      +' symbols)<span class="fstr">'+str.slice(0,1200).replace(/</g,'&lt;')
+      +(str.length>1200?' …':'')+'</span></div>';
+    if(S.stoch) html+='<div class="frow" style="color:#caa869">stochastic on · seed '+S.seed+'</div>';
+    fb.innerHTML=html;
+  }
+
+  let raf;
+  function loop(ts){
+    if(S.orbit && !S.dragging) S.camYaw+=0.006;
+    if(S.looping){
+      const dur=Math.max(parseFloat(C.loopsec.value)||8,1);
+      if(!S.loopStart)S.loopStart=ts;
+      const phase=((ts-S.loopStart)/(dur*1000))%2;
+      const tri=phase<1?phase:2-phase;
+      const v=tri*parseFloat(C.iter.max);
+      const prevFloor=Math.floor(parseFloat(C.iter.value));
+      C.iter.value=v;
+      V.iter.textContent=v.toFixed(2);
+      if(Math.floor(v)!==prevFloor) buildTree();
+    }
+    render();
+    raf=requestAnimationFrame(loop);
+  }
+
+  function refresh(){ buildTree(); }
+
+  C.iter.addEventListener('input',()=>{
+    V.iter.textContent=parseFloat(C.iter.value).toFixed(2);
+    if(S.looping){S.looping=false;syncLoop();}
+    refresh();
+  });
+  C.angle.addEventListener('input',()=>{V.angle.textContent=C.angle.value+'°';refresh();});
+  C.twist.addEventListener('input',()=>{V.twist.textContent=C.twist.value+'°';refresh();});
+  C.color.addEventListener('change',()=>{
+    V.cmode.textContent=C.color.selectedOptions[0].text.split(' ')[0];refresh();});
+
+  function applyMax(which){
+    const slider=C[which], box=M[which];
+    let mv=parseFloat(box.value);
+    if(isNaN(mv)||mv<=parseFloat(slider.min)) { mv=parseFloat(slider.min)+1; box.value=mv; }
+    slider.max=mv;
+    if(parseFloat(slider.value)>mv){ slider.value=mv;
+      V[which].textContent=which==='iter'?mv.toFixed(2):mv+'°'; }
+    refresh();
+  }
+  M.iter.addEventListener('change',()=>applyMax('iter'));
+  M.angle.addEventListener('change',()=>applyMax('angle'));
+  M.twist.addEventListener('change',()=>applyMax('twist'));
+
+  document.getElementById('r-iter').addEventListener('click',()=>{
+    M.iter.value=DEF.iterMax;C.iter.max=DEF.iterMax;C.iter.value=Math.min(4,DEF.iterMax);
+    V.iter.textContent=parseFloat(C.iter.value).toFixed(2);refresh();});
+  document.getElementById('r-angle').addEventListener('click',()=>{
+    M.angle.value=DEF.angleMax;C.angle.max=DEF.angleMax;
+    const p=PRESETS[S.species];C.angle.value=p.angle;V.angle.textContent=p.angle+'°';refresh();});
+  document.getElementById('r-twist').addEventListener('click',()=>{
+    M.twist.value=DEF.twistMax;C.twist.max=DEF.twistMax;
+    const p=PRESETS[S.species];C.twist.value=p.twist;V.twist.textContent=p.twist+'°';refresh();});
+
+  sp.addEventListener('change',()=>{
+    S.species=parseInt(sp.value);
+    const p=PRESETS[S.species];
+    C.angle.value=p.angle;V.angle.textContent=p.angle+'°';
+    C.twist.value=p.twist;V.twist.textContent=p.twist+'°';
+    V.species.textContent='#'+(S.species+1);
+    S.fixedRadius=null;S.cache={};
+    refresh();
+  });
+
+  function bindTgl(id,key,after){
+    const el=document.getElementById(id);
+    el.addEventListener('click',()=>{
+      S[key]=!S[key];el.classList.toggle('on',S[key]);
+      if(after)after();
+    });
+  }
+  bindTgl('t-orbit','orbit');
+  bindTgl('t-fit','fit',()=>{ if(!S.fit&&S.bounds)S.fixedRadius=S.bounds.radius; render(); });
+  bindTgl('t-stoch','stoch',()=>{ S.cache={}; refresh(); });
+
+  function syncLoop(){
+    const b=document.getElementById('b-loop');
+    b.querySelector('span').textContent=S.looping?'Stop loop':'Ping-pong loop';
+    b.querySelector('i').className=S.looping?'ti ti-player-pause':'ti ti-player-play';
+  }
+  document.getElementById('b-loop').addEventListener('click',()=>{
+    S.looping=!S.looping;S.loopStart=0;syncLoop();
+  });
+  document.getElementById('b-fit').addEventListener('click',()=>{
+    S.fit=true;document.getElementById('t-fit').classList.add('on');
+    S.fixedRadius=null;render();
+  });
+  document.getElementById('b-seed').addEventListener('click',()=>{
+    S.seed=Math.floor(Math.random()*1e6);S.cache={};
+    if(!S.stoch){S.stoch=true;document.getElementById('t-stoch').classList.add('on');}
+    refresh();
+  });
+  document.getElementById('b-reset').addEventListener('click',()=>{
+    S.camYaw=0.6;S.camPitch=-0.3;render();
+  });
+
+  const fh=document.getElementById('f-head'),fb=document.getElementById('f-body');
+  fh.addEventListener('click',()=>{
+    const open=fb.classList.toggle('open');
+    fh.classList.toggle('open',open);
+    if(open){ updateFormula(expand()); }
+  });
+
+  stage.addEventListener('pointerdown',e=>{
+    S.dragging=true;S.lastX=e.clientX;S.lastY=e.clientY;
+    stage.setPointerCapture(e.pointerId);
+  });
+  stage.addEventListener('pointermove',e=>{
+    if(!S.dragging)return;
+    S.camYaw-=(e.clientX-S.lastX)*0.01;
+    S.camPitch=Math.max(-1.45,Math.min(1.45,S.camPitch+(e.clientY-S.lastY)*0.01));
+    S.lastX=e.clientX;S.lastY=e.clientY;
+    render();
+  });
+  stage.addEventListener('pointerup',()=>{S.dragging=false;});
+  stage.addEventListener('pointercancel',()=>{S.dragging=false;});
+
+  window.addEventListener('resize',()=>{resize();render();});
+
+  resize();
+  buildTree();
+  raf=requestAnimationFrame(loop);
+})();
+</script>
